@@ -1,0 +1,43 @@
+// Firestore Security Rules for Speaker Lifecycle Management
+// Copy these rules to your Firebase Console -> Firestore Database -> Rules
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Users can read and write their own profile
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+    
+    // Proposals: speakers can CRUD their own proposals
+    // Organizers can read all proposals (add organizer role checking as needed)
+    match /proposals/{proposalId} {
+      allow read, write: if request.auth != null && 
+        (request.auth.uid == resource.data.speakerId || 
+         request.auth.uid == request.resource.data.speakerId);
+      allow read: if request.auth != null; // Allow organizers to read all
+    }
+    
+    // Communications: users can read messages sent to them
+    // Organizers can send messages (add role checking as needed)
+    match /communications/{messageId} {
+      allow read: if request.auth != null && 
+        request.auth.uid == resource.data.recipientId;
+      allow create: if request.auth != null; // Allow sending messages
+      allow update: if request.auth != null && 
+        request.auth.uid == resource.data.recipientId; // For marking as read
+    }
+    
+    // Agenda: public read access, restricted write access
+    match /agenda/{agendaId} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null; // Add organizer role checking
+    }
+    
+    // Public read access for event information
+    match /events/{eventId} {
+      allow read: if true;
+      allow write: if request.auth != null; // Add organizer role checking
+    }
+  }
+}
